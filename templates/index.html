@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BigQuery Release Notes Hub & Tweet Generator</title>
+  
+  <!-- Modern Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="container">
+      <div class="header-content">
+        <div class="brand">
+          <div class="bq-logo">
+            <i class="fa-solid fa-database"></i>
+          </div>
+          <div class="brand-title">
+            <h1>BigQuery Release Notes</h1>
+            <p>Live updates, features & social sharing center</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="refreshBtn" class="btn btn-primary" onclick="fetchReleaseNotes()">
+            <span id="refreshSpinner" class="spinner hidden"></span>
+            <i id="refreshIcon" class="fa-solid fa-arrows-rotate"></i>
+            <span>Refresh Notes</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Metadata & Feed Status Bar -->
+    <div class="feed-meta-bar">
+      <div class="meta-chip">
+        <i class="fa-solid fa-list-check"></i>
+        <span>Total Updates: <strong id="totalCount">--</strong></span>
+      </div>
+      <div class="meta-chip">
+        <i class="fa-solid fa-clock"></i>
+        <span>Last Refreshed: <strong id="lastUpdated">Just now</strong></span>
+      </div>
+      <div class="meta-chip">
+        <i class="fa-solid fa-rss"></i>
+        <span>Source Feed: <a href="https://docs.cloud.google.com/feeds/bigquery-release-notes.xml" target="_blank" style="color:var(--gcp-blue);">Official RSS</a></span>
+      </div>
+    </div>
+
+    <!-- Filter & Search Controls -->
+    <section class="filter-section">
+      <div class="search-row">
+        <div class="search-input-wrapper">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="searchInput" class="search-input" placeholder="Search release notes by keywords (e.g., Iceberg, Gemini, SQL, Partition)..." oninput="applyFilters()">
+        </div>
+        <button class="btn btn-outline" onclick="resetFilters()">
+          <i class="fa-solid fa-rotate-left"></i> Reset Filters
+        </button>
+      </div>
+
+      <div class="categories-row">
+        <div class="categories-pills" id="categoryPills">
+          <!-- Dynamic Pills will be loaded here -->
+          <button class="pill active" onclick="filterCategory('ALL', this)">All</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Floating Selection Banner -->
+    <div id="selectionBar" class="selection-bar" style="display: none;">
+      <div class="selection-info">
+        <i class="fa-solid fa-circle-check" style="color:var(--gcp-blue);"></i>
+        <span><strong id="selectedCount" class="badge-count">0</strong> updates selected</span>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <button class="btn btn-twitter" onclick="openTweetModalForSelected()">
+          <i class="fa-brands fa-x-twitter"></i> Tweet Selected Updates
+        </button>
+        <button class="btn btn-outline btn-sm" onclick="clearSelection()">Clear Selection</button>
+      </div>
+    </div>
+
+    <!-- Main Feed Container -->
+    <section id="timelineContainer" class="timeline">
+      <div class="empty-state">
+        <i class="fa-solid fa-spinner fa-spin"></i>
+        <p>Loading BigQuery release notes...</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Tweet Modal -->
+  <div id="tweetModal" class="modal-overlay">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3><i class="fa-brands fa-x-twitter" style="color:var(--twitter-blue);"></i> Tweet BigQuery Update</h3>
+        <button class="btn-close" onclick="closeTweetModal()">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Draft Style</label>
+          <div class="style-selector">
+            <button class="pill active" onclick="changeTweetStyle('default', this)">Default 📢</button>
+            <button class="pill" onclick="changeTweetStyle('punchy', this)">Punchy 🚀</button>
+            <button class="pill" onclick="changeTweetStyle('emoji', this)">Emoji Rich ⚡</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="tweetContent">Tweet Text (Editable)</label>
+          <textarea id="tweetContent" class="tweet-textarea" oninput="updateCharCount()"></textarea>
+          
+          <div class="char-counter-container">
+            <span id="charCountLabel" class="char-counter">0 / 280 characters</span>
+            <span id="charStatus" style="font-size: 0.8rem; color: var(--text-dim);">Max 280 chars for X/Twitter</span>
+          </div>
+          <div class="char-bar">
+            <div id="charBarFill" class="char-bar-fill"></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="hashtagInput">Custom Hashtags</label>
+          <input type="text" id="hashtagInput" class="search-input" value="#BigQuery #GoogleCloud #DataEngineering" onchange="regenerateDraft()">
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="copyTweetText()">
+          <i class="fa-regular fa-copy"></i> Copy Text
+        </button>
+        <button id="postTweetBtn" class="btn btn-twitter" onclick="postToTwitter()">
+          <i class="fa-brands fa-x-twitter"></i> Tweet Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" style="display: none;">
+    <i class="fa-solid fa-circle-check" style="color: var(--gcp-green);"></i>
+    <span id="toastMsg">Action completed successfully!</span>
+  </div>
+
+  <!-- JS Logic -->
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
